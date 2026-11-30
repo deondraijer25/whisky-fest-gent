@@ -895,9 +895,9 @@ const marqueeBrands = BRAND.featuredBrands || [
     <section class="banner-drams">
       <div class="section-container text-center" style="max-width: 860px; margin: 0 auto;">
         <span class="tt-tag" style="margin-bottom: 0.75rem; display: inline-block;">HET FESTIVAL &amp; DE BELEVING</span>
-        <h2>Een Onvergetelijke Whiskybeleving in het Hart van Gent</h2>
+        <h2 class="tt-section-title">Een Onvergetelijke Whiskybeleving in het Hart van Gent</h2>
         <div class="vintage-line"></div>
-        <p style="font-size: 1.15rem; color: var(--text-charcoal); opacity: 0.8; margin-bottom: 2rem; line-height: 1.6;">
+        <p class="tt-section-subtitle banner-drams-lead" style="color: var(--text-charcoal); opacity: 0.85; margin-bottom: 2rem; line-height: 1.6;">
           Van toegang tot honderden whisk(e)y's in De Oude Vismijn en intieme masterclasses tot een varende proeverij in de Gentse Whisky Bootjes. Ontdek wat het Gents Whisky Festival al 22 jaar zo uniek maakt.
         </p>
         <a href="#sessies" class="btn btn-gold" style="font-size: 0.95rem; padding: 0.9rem 2.25rem;">Kies uw Sessie &amp; Tickets</a>
@@ -3322,7 +3322,41 @@ const marqueeBrands = BRAND.featuredBrands || [
       display: none !important;
     }
 
-    /* 5. SPLIT FEATURES & PILLARS */
+    /* 5. SPLIT FEATURES & PILLARS + UNIFORM MOBILE TYPOGRAPHY SCALE */
+    .section-container {
+      padding-left: 1.25rem !important;
+      padding-right: 1.25rem !important;
+    }
+    .banner-drams {
+      padding: 3.5rem 0 !important;
+    }
+    .tt-tag,
+    .section-tag {
+      font-size: 0.75rem !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.14em !important;
+      line-height: 1.4 !important;
+    }
+    .tt-section-title,
+    .banner-drams h2,
+    .timeline-title,
+    .section-title,
+    .faq-main-title {
+      font-size: 2rem !important;
+      line-height: 1.12 !important;
+      letter-spacing: 0.02em !important;
+    }
+    .tt-section-subtitle,
+    .banner-drams p,
+    .banner-drams-lead,
+    .timeline-intro-text,
+    .section-subtitle,
+    .faq-subtitle,
+    .tt-split-desc {
+      font-size: 0.95rem !important;
+      line-height: 1.6 !important;
+      max-width: 100% !important;
+    }
     .split-features-section {
       padding: 3rem 0 !important;
     }
@@ -3334,7 +3368,8 @@ const marqueeBrands = BRAND.featuredBrands || [
       height: 220px !important;
     }
     .tt-split-title {
-      font-size: 1.5rem !important;
+      font-size: 1.45rem !important;
+      line-height: 1.2 !important;
     }
 
     /* 7. CHECKOUT BOTTOM SHEET */
@@ -5011,6 +5046,7 @@ const marqueeBrands = BRAND.featuredBrands || [
 
   function recalcModalTotal() {
     let subtotal = 0;
+    let entreeSubtotal = 0;
     let totalItems = 0;
     let shippingActive = false;
     let hasBotteling = false;
@@ -5021,6 +5057,8 @@ const marqueeBrands = BRAND.featuredBrands || [
       if (item && item.qty > 0) {
         subtotal += item.price * item.qty;
         totalItems += item.qty;
+        const cat = String(item.category || "").toLowerCase();
+        if (!cat || cat === "entree" || cat === "ticket") { entreeSubtotal += item.price * item.qty; }
         if (item.category === "botteling") {
           hasBotteling = true;
           bottelingId = id;
@@ -5080,7 +5118,8 @@ const marqueeBrands = BRAND.featuredBrands || [
     const activeFee = getServiceFee(totalItems);
 
     if (activePromoType === "percentage" && activePromoValue > 0) {
-      promoDiscount = Math.min(subtotal, Math.round(subtotal * (activePromoValue / 100) * 100) / 100);
+      const eligibleBase = activePromoCode.toUpperCase() === "NEW10" ? entreeSubtotal : subtotal;
+      promoDiscount = Math.min(eligibleBase, Math.round(eligibleBase * (activePromoValue / 100) * 100) / 100);
     } else if (activePromoType === "fixed_amount" && activePromoValue > 0) {
       promoDiscount = Math.min(subtotal, activePromoValue);
     } else if (unlockedIwsCode) {
