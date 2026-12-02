@@ -196,7 +196,8 @@ export async function getTickets(city: string = 'gent'): Promise<TicketItem[]> {
       }
       const capacity = rawCategory === 'botteling' ? 75 : (parseInt(p.capacity, 10) || 0);
       const sold = parseInt(p.sold, 10) || 0;
-      const effectiveSoldOut = isComingSoon || isSoldOut || (capacity > 0 && sold >= capacity);
+      const rawBadge = String(p.status_badge || '').toLowerCase().trim();
+      const effectiveSoldOut = isComingSoon || isSoldOut || rawBadge === 'sold_out' || rawBadge === 'sold-out' || (capacity > 0 && sold >= capacity);
 
       let statusBadge: any = undefined;
       let statusText: string | undefined = undefined;
@@ -210,8 +211,10 @@ export async function getTickets(city: string = 'gent'): Promise<TicketItem[]> {
       } else if (rawCategory === 'botteling') {
         statusBadge = 'popular';
         statusText = 'Populair';
-      } else if (p.status_badge && p.status_badge !== 'none') {
-        statusBadge = p.status_badge;
+      } else if (rawBadge === 'selling_fast' || rawBadge === 'selling-fast') {
+        statusBadge = 'selling-fast';
+      } else if (rawBadge && rawBadge !== 'none') {
+        statusBadge = rawBadge;
       }
 
       const rawBio = p.ambassador_bio ? String(p.ambassador_bio).trim() : '';
