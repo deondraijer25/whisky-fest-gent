@@ -1622,26 +1622,24 @@ const exhibitors = await getStandhouders('gent');
   }
 
   function fetchLiveStandhouders() {
-    fetch('https://services.leadconnectorhq.com/objects/custom_objects.festival_standhouders/records/search', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer pit-150d6114-ac2c-4cf7-9d5c-ffc20499c790',
-        'Version': '2021-07-28',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        locationId: '1OZ9uxIBFoxwbheVC5iN',
-        page: 1,
-        pageLimit: 250,
-        query: 'Gent',
-        searchAfter: []
-      })
-    })
+    fetch('https://whiskytix-r1qq.vercel.app/api/stands?city=gent')
     .then(res => res.ok ? res.json() : null)
     .then(data => {
-      if (!data) return;
-      const records = data.customObjectRecords || data.records || [];
-      if (Array.isArray(records) && records.length > 0) {
+      const items = (data && Array.isArray(data.items)) ? data.items : [];
+      if (items.length > 0) {
+        const records = items.map(item => ({
+          id: item.recordId || item.id,
+          properties: {
+            stand_id: item.id,
+            name: item.name,
+            category: item.category,
+            brands: Array.isArray(item.brands) ? item.brands.join(', ') : '',
+            stand_description: item.description || '',
+            hall: item.hall || '',
+            is_not_on_map: item.isNotOnMap ? 'true' : 'false',
+            festival_city: 'gent'
+          }
+        }));
         window.__LIVE_GHL_STANDS__ = records;
         applyStandRecords(records);
       }
@@ -1657,8 +1655,7 @@ const exhibitors = await getStandhouders('gent');
     if (e.detail) applyStandRecords(e.detail);
   });
 
-  // Fetch directly and keep updated on focus and interval
-  fetchLiveStandhouders();
+  // Refresh via cached Whiskytix /api/stands endpoint on focus and every 60s
   window.addEventListener('focus', fetchLiveStandhouders);
-  setInterval(fetchLiveStandhouders, 8000);
+  setInterval(fetchLiveStandhouders, 60000);
 </script>

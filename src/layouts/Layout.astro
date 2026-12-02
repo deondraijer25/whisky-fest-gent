@@ -259,55 +259,61 @@ const orgSchema = {
         var GHL_API_KEY = 'pit-150d6114-ac2c-4cf7-9d5c-ffc20499c790';
         var GHL_LOCATION_ID = '1OZ9uxIBFoxwbheVC5iN';
 
-        function syncLiveTickets() {
-          fetch(GHL_API_BASE + '/objects/custom_objects.festival_tickets/records/search', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + GHL_API_KEY,
-              'Version': '2021-07-28',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              locationId: GHL_LOCATION_ID,
-              page: 1,
-              pageLimit: 250,
-              filters: [{ field: 'properties.festival_city', operator: 'eq', value: 'gent' }],
-              searchAfter: []
-            })
-          })
+        var lastTicketSyncAt = 0;
+        function syncLiveTickets(force) {
+          var now = Date.now();
+          if (!force && lastTicketSyncAt > 0 && now - lastTicketSyncAt < 20000) return;
+          lastTicketSyncAt = now;
+
+          fetch('https://whiskytix-r1qq.vercel.app/api/catalog?city=gent')
           .then(function(res) {
             if (!res.ok) return null;
             return res.json();
           })
-          .then(function(data) {
-            var records = (data && (data.customObjectRecords || data.records)) || [];
-            if (records.length === 0) {
-              // Fallback to fetch all and filter in memory
-              return fetch(GHL_API_BASE + '/objects/custom_objects.festival_tickets/records/search', {
-                method: 'POST',
-                headers: {
-                  'Authorization': 'Bearer ' + GHL_API_KEY,
-                  'Version': '2021-07-28',
-                  'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                  locationId: GHL_LOCATION_ID,
-                  page: 1,
-                  pageLimit: 250,
-                  searchAfter: []
-                })
-              })
-              .then(function(fbRes) { return fbRes.ok ? fbRes.json() : null; })
-              .then(function(fbData) {
-                var allRecs = (fbData && (fbData.customObjectRecords || fbData.records)) || [];
-                return allRecs.filter(function(r) {
-                  var p = r.properties || r;
-                  var c = String(p.festival_city || '').toLowerCase().trim();
-                  return c === 'gent' || c.indexOf('gent') !== -1;
-                });
-              });
-            }
-            return records;
+          .then(function(catData) {
+            var items = (catData && Array.isArray(catData.items)) ? catData.items : [];
+            if (items.length === 0) return [];
+            return items.map(function(item) {
+              var rawStatus = String(item.statusText || '').toLowerCase().trim();
+              var statusBadge = '';
+              if (rawStatus === 'concept (verborgen)' || rawStatus === 'hidden' || rawStatus === 'concept' || rawStatus === 'draft') {
+                statusBadge = 'hidden';
+              } else if (rawStatus === 'comingsoon' || rawStatus === 'coming-soon' || rawStatus === 'coming_soon' || rawStatus === 'binnenkort') {
+                statusBadge = 'coming-soon';
+              } else if (item.isSoldOut || rawStatus === 'sold-out' || rawStatus === 'uitverkocht') {
+                statusBadge = 'sold-out';
+              } else if (rawStatus === 'popular' || rawStatus === 'populair') {
+                statusBadge = 'popular';
+              } else if (rawStatus === 'limited' || rawStatus === 'laatste kaarten') {
+                statusBadge = 'limited';
+              } else if (rawStatus === 'selling-fast' || rawStatus === 'snel uitverkocht') {
+                statusBadge = 'selling-fast';
+              }
+              return {
+                id: item.id,
+                properties: {
+                  title: item.title,
+                  price: item.originalPriceEur,
+                  capacity: item.capacity || 0,
+                  sold: item.sold || 0,
+                  is_sold_out: Boolean(item.isSoldOut),
+                  status_badge: statusBadge,
+                  day: item.day || 'all',
+                  daypart: item.daypart || 'all',
+                  date_label: item.dateStr || '',
+                  time_label: item.timeStr || '',
+                  category: item.rawCategory || item.category || 'masterclass',
+                  location: item.location || 'De Oude Vismijn Gent',
+                  ticket_description: item.description || item.extra || '',
+                  ambassador_name: item.ambassadorName || '',
+                  ambassador_title: item.ambassadorTitle || '',
+                  ambassador_bio: item.ambassadorBio || '',
+                  duration: item.duration || '',
+                  booking_type: item.bookingType || '',
+                  tasting_lineup: item.tastingLineup || []
+                }
+              };
+            });
           })
           .then(function(records) {
             if (!Array.isArray(records) || records.length === 0) return;
@@ -315,7 +321,8 @@ const orgSchema = {
             records = records.filter(function(r) {
               var p = r.properties || r;
               var title = (p.title || '').toLowerCase();
-              var category = (p.category || '').toLowerCase().trim();
+              var b = String(p.status_badge || '').toLowerCase().trim();
+              if (b === 'hidden' || b === 'concept' || b === 'draft') return false;
               if (title.indexOf('programma volgt') !== -1) return false;
               if (title.indexOf('test') !== -1 || title.indexOf('concept') !== -1 || title.indexOf('draft') !== -1) return false;
               // Gent 2027: VIP sessie nog niet live zetten conform verzoek klant
@@ -802,56 +809,31 @@ const orgSchema = {
         }
 
         function syncLiveStands() {
-          fetch(GHL_API_BASE + '/objects/custom_objects.festival_standhouders/records/search', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + GHL_API_KEY,
-              'Version': '2021-07-28',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              locationId: GHL_LOCATION_ID,
-              page: 1,
-              pageLimit: 250,
-              filters: [{ field: 'properties.festival_city', operator: 'eq', value: 'gent' }],
-              searchAfter: []
-            })
-          })
+          fetch('https://whiskytix-r1qq.vercel.app/api/stands?city=gent')
           .then(function(res) {
             if (!res.ok) return null;
             return res.json();
           })
           .then(function(data) {
-            var records = (data && (data.customObjectRecords || data.records)) || [];
-            if (records.length === 0) {
-              return fetch(GHL_API_BASE + '/objects/custom_objects.festival_standhouders/records/search', {
-                method: 'POST',
-                headers: {
-                  'Authorization': 'Bearer ' + GHL_API_KEY,
-                  'Version': '2021-07-28',
-                  'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                  locationId: GHL_LOCATION_ID,
-                  page: 1,
-                  pageLimit: 250,
-                  searchAfter: []
-                })
-              })
-              .then(function(fbRes) { return fbRes.ok ? fbRes.json() : null; })
-              .then(function(fbData) {
-                var allRecs = (fbData && (fbData.customObjectRecords || fbData.records)) || [];
-                return allRecs.filter(function(r) {
-                  var p = r.properties || r;
-                  var c = String(p.festival_city || '').toLowerCase().trim();
-                  return c === 'gent' || c.indexOf('gent') !== -1;
-                });
-              });
-            }
-            return records;
-          })
-          .then(function(records) {
-            if (!Array.isArray(records) || records.length === 0) return;
+            var items = (data && Array.isArray(data.items)) ? data.items : [];
+            if (items.length === 0) return;
+
+            var records = items.map(function(item) {
+              return {
+                id: item.recordId || item.id,
+                properties: {
+                  stand_id: item.id,
+                  name: item.name,
+                  exhibitor_name: item.name,
+                  category: item.category,
+                  brands: Array.isArray(item.brands) ? item.brands.join(', ') : '',
+                  stand_description: item.description || '',
+                  hall: item.hall || '',
+                  is_not_on_map: item.isNotOnMap ? 'true' : 'false',
+                  festival_city: 'gent'
+                }
+              };
+            });
 
             window.__LIVE_GHL_STANDS__ = records;
             window.dispatchEvent(new CustomEvent('ghl:stands-updated', { detail: records }));
@@ -860,8 +842,11 @@ const orgSchema = {
         }
 
         function syncAll() {
-          syncLiveTickets();
-          syncLiveStands();
+          syncLiveTickets(true);
+          var path = (window.location.pathname || '').toLowerCase();
+          if (path.indexOf('standhouder') !== -1 || path.indexOf('kaart') !== -1) {
+            syncLiveStands();
+          }
         }
 
         if (document.readyState === 'loading') {
@@ -869,8 +854,8 @@ const orgSchema = {
         } else {
           syncAll();
         }
-        window.addEventListener('focus', syncAll);
-        setInterval(syncAll, 10000);
+        window.addEventListener('focus', function() { syncLiveTickets(false); });
+        setInterval(function() { syncLiveTickets(false); }, 60000);
       })();
     </script>
   </body>
